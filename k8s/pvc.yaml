@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: todo-api-pvc
+  namespace: todo-api
+spec:
+  accessModes:
+    - ReadWriteOnce   # Only one pod can mount at a time — matches replicas: 1
+  resources:
+    requests:
+      storage: 1Gi
+  # Uncomment and set storageClassName for your cluster:
+  # storageClassName: standard   # kind / minikube default
+  # storageClassName: gp2        # AWS EKS

@@ -1,0 +1,41 @@
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Database files — never bake data into the image
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+
+# Secrets — must never be in the image
+.env
+*.env
+secrets/
+
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# Docs and config files not needed at runtime
+README.md
+*.md
+k8s/

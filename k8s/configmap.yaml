@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-api-config
+  namespace: todo-api
+data:
+  LOG_LEVEL: "info"
+  DATABASE_URL: "sqlite:////app/data/todos.db"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "30"

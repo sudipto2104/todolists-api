@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-api
+  namespace: todo-api
+  labels:
+    app: todo-api
+spec:
+  replicas: 1
+  # Recreate (not RollingUpdate): SQLite's ReadWriteOnce PVC cannot be mounted
+  # by two pods simultaneously. Recreate terminates the old pod before starting
+  # the new one. Document trade-off: switch to RollingUpdate when migrating to PostgreSQL.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: todo-api
+  template:
+    metadata:
+      labels:
+        app: todo-api
+    spec:
+      # Do not mount the default service account token — the app does not
+      # need to talk to the Kubernetes API.
+      automountServiceAccountToken: false
+
+      # Pod-level security: volumes are owned by appgroup (GID 1001)
+      securityContext:
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault   # Enables default seccomp syscall filtering
+
+      containers:
+        - name: todo-api
+          image: todo-api:latest
+          # IfNotPresent: works for kind (loaded via `kind load docker-image`).
+          # Change to Always when pulling from a real registry.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              protocol: TCP
+
+          env:
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: todo-api-secret
+                  key: SECRET_KEY
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-api-config
+                  key: DATABASE_URL
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-api-config
+                  key: LOG_LEVEL
+            - name: ACCESS_TOKEN_EXPIRE_MINUTES
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-api-config
+                  key: ACCESS_TOKEN_EXPIRE_MINUTES
+
+          volumeMounts:
+            - name: db-storage
+              mountPath: /app/data
+            # emptyDir /tmp: required because readOnlyRootFilesystem=true
+            # but uvicorn needs a writable temp directory
+            - name: tmp
+              mountPath: /tmp
+
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 3
+            timeoutSeconds: 5
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 5
+
+          # Container-level hardening
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL   # Drop every Linux capability
+
+      volumes:
+        - name: db-storage
+          persistentVolumeClaim:
+            claimName: todo-api-pvc
+        - name: tmp
+          emptyDir: {}

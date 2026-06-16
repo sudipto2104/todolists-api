@@ -1,0 +1,34 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: todo-api-ingress
+  namespace: todo-api
+  annotations:
+    # Force all HTTP traffic to HTTPS
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+
+    # Ingress-layer rate limiting — first line of defence before traffic hits the app.
+    # The app also has its own rate limiter (defence in depth).
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+    nginx.ingress.kubernetes.io/limit-connections: "10"
+
+    # Reject payloads over 64KB — protects against large body attacks
+    nginx.ingress.kubernetes.io/proxy-body-size: "64k"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - todo-api.example.com
+      secretName: todo-api-tls   # Provision via cert-manager + Let's Encrypt
+  rules:
+    - host: todo-api.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: todo-api-svc
+                port:
+                  number: 80
